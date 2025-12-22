@@ -1,0 +1,146 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                 String   @id @default(cuid())
+  email              String   @unique
+  passwordHash       String
+  name               String?
+  subscriptionTier   String   @default("FREE")
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  complianceResults  ComplianceResult[]
+  analysisHistory    AnalysisHistory[]
+}
+
+model ComplianceResult {
+  id               String   @id @default(cuid())
+  user             User     @relation(fields: [userId], references: [id])
+  userId           String
+  sourceType       String   // image | url
+  sourceUrl        String?
+  productName      String?
+  extractedData    String?  // JSON string
+  violations       String?  // JSON string - legacy field, use RuleViolation instead
+  confidenceScore  Float?
+  status           String   // pending | completed | failed
+  createdAt        DateTime @default(now())
+  
+  // Relations
+  fields           ComplianceField[]
+  ruleViolations   RuleViolation[]
+  ruleEvaluations  RuleEvaluation[]
+  complianceReport ComplianceReport?
+}
+
+model ComplianceField {
+  id               String   @id @default(cuid())
+  fieldName        String
+  fieldValue       String?
+  isCompliant      Boolean
+  violationDetails String?
+  ruleId           String?  // Reference to rule that was evaluated
+  confidenceScore  Float?   // Confidence in this field extraction
+  result           ComplianceResult @relation(fields: [resultId], references: [id], onDelete: Cascade)
+  resultId         String
+  createdAt        DateTime @default(now())
+}
+
+model AnalysisHistory {
+  id          String   @id @default(cuid())
+  user        User     @relation(fields: [userId], references: [id])
+  userId      String
+  action      String
+  metadata    String?  // JSON string
+  createdAt   DateTime @default(now())
+}
+
+// Advanced Rule Management Tables
+model ComplianceRule {
+  id                String   @id @default(cuid())
+  ruleCode          String   @unique // e.g., "MRP_001"
+  name              String
+  description       String
+  category          String   // mandatory_labeling, quantity_declaration, etc.
+  priority          Int      // 1=Critical, 2=High, 3=Medium, 4=Low
+  fieldName         String   // Field this rule applies to
+  isRequired        Boolean  @default(true)
+  validationPattern String?  // Regex pattern for validation
+  legalReference    String?  // Legal Metrology Act reference
+  errorMessage      String?
+  warningMessage    String?
+  isActive          Boolean  @default(true)
+  version           String   @default("1.0")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  // Relations
+  violations        RuleViolation[]
+  evaluations       RuleEvaluation[]
+}
+
+model RuleViolation {
+  id                String   @id @default(cuid())
+  rule              ComplianceRule @relation(fields: [ruleId], references: [id])
+  ruleId            String
+  complianceResult  ComplianceResult @relation(fields: [resultId], references: [id], onDelete: Cascade)
+  resultId          String
+  fieldValue        String?  // The value that caused violation
+  violationType     String   // error, warning, info
+  message           String
+  suggestion        String?  // How to fix this violation
+  severity          Int      // 1-5 scale
+  isResolved        Boolean  @default(false)
+  createdAt         DateTime @default(now())
+}
+
+model RuleEvaluation {
+  id                String   @id @default(cuid())
+  rule              ComplianceRule @relation(fields: [ruleId], references: [id])
+  ruleId            String
+  complianceResult  ComplianceResult @relation(fields: [resultId], references: [id], onDelete: Cascade)
+  resultId          String
+  fieldValue        String?
+  isCompliant       Boolean
+  confidenceScore   Float?   // 0.0 to 1.0
+  executionTime     Int?     // milliseconds
+  evaluatedAt       DateTime @default(now())
+}
+
+model ComplianceCategory {
+  id              String   @id @default(cuid())
+  code            String   @unique // e.g., "mandatory_labeling"
+  name            String
+  description     String?
+  color           String?  // Hex color for UI
+  sortOrder       Int      @default(0)
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model ComplianceReport {
+  id                  String   @id @default(cuid())
+  complianceResult    ComplianceResult @relation(fields: [resultId], references: [id], onDelete: Cascade)
+  resultId            String   @unique
+  overallScore        Float    // 0-100 compliance score
+  isCompliant         Boolean
+  isCriticallyCompliant Boolean
+  totalRules          Int
+  passedRules         Int
+  failedRules         Int
+  warningRules        Int
+  criticalErrors      Int
+  processingTime      Int?     // milliseconds
+  recommendations     String?  // JSON string of recommendations
+  nextSteps          String?  // JSON string of next steps
+  applicableRegulations String? // JSON string of legal references
+  createdAt          DateTime @default(now())
+}
+
