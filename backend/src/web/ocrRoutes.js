@@ -7,7 +7,10 @@ import { prisma } from '../setup/prisma.js';
 import { requireAuth } from '../middleware/auth.js';
 import { quotaGuard } from '../middleware/quota.js';
 
-const upload = multer({ dest: 'tmp/', limits: { fileSize: 10 * 1024 * 1024 } });
+const upload = multer({
+  dest: '/tmp/',
+  limits: { fileSize: 10 * 1024 * 1024 }
+});
 export const ocrRouter = Router();
 
 // Hackathon version - No authentication required

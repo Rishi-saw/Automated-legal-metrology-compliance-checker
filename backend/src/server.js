@@ -1,12 +1,17 @@
+
 import './setup/env.js';
 import { createServer } from './setup/app.js';
 import { logger } from './setup/logger.js';
 
-const port = process.env.PORT || 4003;
-
 const app = await createServer();
 
-app.listen(port, () => {
-  logger.info({ port }, 'Server listening');
-});
+// Local development only
+if (!process.env.VERCEL) {
+  const port = process.env.PORT || 4003;
 
+  app.listen(port, () => {
+    logger.info({ port }, 'Server listening');
+  });
+}
+
+export default app;

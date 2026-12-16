@@ -6,15 +6,9 @@ import { errors } from 'celebrate';
 import rateLimit from 'express-rate-limit';
 import { router as apiRouter } from '../web/routes.js';
 import { errorHandler } from './errorHandler.js';
-import fs from 'fs';
-import path from 'path';
 
 export async function createServer() {
   const app = express();
-
-  // Ensure tmp directory for uploads exists
-  const tmpDir = path.resolve(process.cwd(), 'tmp');
-  if (!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir, { recursive: true });
 
   app.set('trust proxy', 1);
   app.use(helmet());
